@@ -4,19 +4,19 @@ into scalable vector graphics format
 """
 
 import html
+from typing import List
+
+from undulate.bricks.generic import ArrowDescription, Point, SplineSegment
+from undulate.renderers.renderer import Renderer
 from undulate.skin import (
     DEFAULT_STYLE,
     DEFINITION,
     Engine,
-    style_in_kwargs,
     css_from_rule,
     css_from_style,
-    SizeUnit,
-    get_style,
+    style_in_kwargs,
+    text_bbox,
 )
-from undulate.bricks.generic import ArrowDescription, SplineSegment, Point
-from undulate.renderers.renderer import Renderer
-from typing import List
 
 
 class SvgRenderer(Renderer):
@@ -138,7 +138,10 @@ class SvgRenderer(Renderer):
         if kwargs.get("style_repr") not in ["hide", "edge-arrow"]:
             overload["fill"] = None
         path = "".join(
-            ["%s%f,%f " % (v.order, v.x, v.y) if v.order != "z" else "z" for v in vertices]
+            [
+                "%s%f,%f " % (v.order, v.x, v.y) if v.order != "z" else "z"
+                for v in vertices
+            ]
         )
         return '<path d="%s" class="%s" style="%s"/>\n' % (
             path.strip(),
@@ -191,7 +194,7 @@ class SvgRenderer(Renderer):
         brick_width = kwargs.get("brick_width", 40)
         brick_height = kwargs.get("brick_height", 20)
         is_reg = kwargs.get("is_reg", False)
-        lkeys, width, height, n = self.size(wavelanes, **kwargs)
+        longest_wavename, width, height, n = self.size(wavelanes, **kwargs)
         # remove offset for the name in register
         if is_reg:
             height += (n + 1) * 12
@@ -200,17 +203,20 @@ class SvgRenderer(Renderer):
         val_top, unit_top = root_style.get("padding-top", (0.0, SizeUnit.PX))
         val_bot, unit_bot = root_style.get("padding-bottom", (0.0, SizeUnit.PX))
         height += (val_top * unit_top.value) + (val_bot * unit_bot.value)
+        _, _, self.offsetx, _ = text_bbox(None, "title", longest_wavename, Engine.SVG)
         with open(filename, "w+") as fp:
             fp.write(
                 '<svg xmlns="http://www.w3.org/2000/svg" width="%f" height="%f" '
-                % (width + lkeys + 11, height)
+                % (width + self.offsetx + 10, height)
             )
-            fp.write('viewBox="-1 -1 %f %f">\n' % (width + lkeys + 1, height))
+            fp.write(
+                'viewBox="-1 -1 %f %f">\n' % (width + self.offsetx + 10, height + 2)
+            )
             fp.write("<style>\n")
             fp.write(css_from_style(DEFAULT_STYLE))
             fp.write("\n.wave {mask: url(#wavezone);}\n")
             fp.write("</style>\n")
-            fp.write(DEFINITION.format(int(lkeys), int(width), int(height)))
+            fp.write(DEFINITION.format(int(self.offsetx + 8), int(width), int(height)))
             fp.write(
                 self.wavegroup(
                     _id,
@@ -219,7 +225,7 @@ class SvgRenderer(Renderer):
                     brick_height=brick_height,
                     width=width,
                     height=height,
-                    offsetx=lkeys,
+                    offsetx=self.offsetx + 8,
                 )[1]
             )
             fp.write("\n</svg>")

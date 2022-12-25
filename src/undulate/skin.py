@@ -9,6 +9,7 @@ stroke: color, width, opacity, linecap, linejoin, mitterlimit, dasharray, opacit
 
 colors should always be in rgba with value from 0—255
 """
+
 import os
 import re
 import sys
@@ -98,7 +99,10 @@ def css_tokenizer(stream):
                 buf = buf[:-1]
             elif prev_c == "*" and c == "/":
                 in_comment = False
-            elif not in_comment and mc not in [CSSTokenType.IGNORE, CSSTokenType.UNKNOWN]:
+            elif not in_comment and mc not in [
+                CSSTokenType.IGNORE,
+                CSSTokenType.UNKNOWN,
+            ]:
                 if token and not (c == ":" and not in_block):
                     yield (i, token_type, token)
                     buf = []
@@ -120,7 +124,11 @@ def css_tokenizer(stream):
                 buf.append(c)
             prev_c = c
         if buf and not in_comment:
-            yield (i, CSSTokenType.STRING if in_block else CSSTokenType.RULES, "".join(buf))
+            yield (
+                i,
+                CSSTokenType.STRING if in_block else CSSTokenType.RULES,
+                "".join(buf),
+            )
             buf = []
     yield (-1, CSSTokenType.EOF, None)
 
@@ -369,8 +377,8 @@ DEFINITION = """
 
 try:
     import cairocffi as cairo
-    import pangocffi as pango
     import pangocairocffi as pangocairo
+    import pangocffi as pango
 except ImportError:
     pass
 else:
@@ -380,7 +388,6 @@ else:
         read the style and apply via cairo functions
         """
         style = get_style(name)
-        apply_cairo_font(context, style, overload)
         apply_cairo_fill(context, style, overload)
         apply_cairo_stroke(context, style, overload)
 
@@ -450,21 +457,23 @@ else:
             return (width, dy)
         return (width / 2, dy)
 
-    def cairo_text_bbox(context, style: dict, text: str):
+    def cairo_text_bbox(layout, style: dict, text: str):
         """
         return size of the text for a given font
         can differ as not using the pango backend
         """
         ta = style.get("text-align", TextAlign.CENTER)
+        layout.apply_markup(text)
         # get text width
-        ascent, descent, _height, max_x_advance, max_y_advance = context.font_extents()
-        xbearing, ybearing, width, height, xadvance, yadvance = context.text_extents(text)
+        _, log_box = layout.get_extents()
+        PANGO_SCALE = pango.units_from_double(1)
+        width, height = log_box.width / PANGO_SCALE, log_box.height / PANGO_SCALE
         width += SizeUnit.EM.value / 2
         if ta == TextAlign.LEFT:
-            return (0, -height / 2, width, _height)
+            return (0, -height / 2, width, height)
         elif ta == TextAlign.RIGHT:
-            return (-width, -height / 2, width, _height)
-        return (-width / 2, -descent - height / 2, width, _height)
+            return (-width, -height / 2, width, height)
+        return (-width / 2, -height / 2, width, height)
 
     def apply_cairo_font(layout, style: dict, overload: dict):
         """
@@ -542,12 +551,12 @@ def get_style(name: str, overload: dict = {}) -> dict:
     return style
 
 
-def text_align(context, name: str, text: str, engine: Engine):
+def text_align(layout, name: str, text: str, engine: Engine):
     """
     calculate the offset to apply for the text alignment
     """
     if engine == Engine.CAIRO:
-        return cairo_text_align(context, get_style(name), text)
+        return cairo_text_align(layout, get_style(name), text)
 
 
 def text_bbox(context, name: str, text: str, engine: Engine, overload: dict = {}):
@@ -557,13 +566,17 @@ def text_bbox(context, name: str, text: str, engine: Engine, overload: dict = {}
     style = get_style(name)
     if engine == Engine.CAIRO:
         apply_cairo_style(context, name, overload)
-        return cairo_text_bbox(context, style, text)
-    font_size = parse_css_size(style.get("font-size", "1em"))
-    font_size = font_size[0] * font_size[1].value
-    # add a correction for wide character for non monospace font
-    ratio = sum([text.count(c) for c in "mMwW"])/max(len(text), 1)
-    font_width = font_size * (0.56 * (1-ratio) + 0.7 * ratio)
-    return (-len(text) * font_width * 0.5, -font_size * 0.5, (len(text) + 2) * font_width, font_size)
+        dummy_layout = pangocairo.create_layout(context)
+        apply_cairo_font(dummy_layout, style, {})
+        dummy_layout.alignment = pango.Alignment.CENTER
+        return cairo_text_bbox(dummy_layout, style, text)
+    val, unit = style.get("font-size", (0.5, SizeUnit.EM))
+    return (
+        -len(text) * 0.333 * val * unit.value,
+        -val * unit.value / 2,
+        len(text) * 0.667 * val * unit.value,
+        val * unit.value,
+    )
 
 
 def style_in_kwargs(**kwargs) -> dict:
@@ -649,7 +662,9 @@ def css_from_rule(rule: str, style: dict, with_rule: bool = True):
 
 def update_style(filepath: str):
     if not os.path.exists(filepath):
-        print("ERROR: cannot read '%s' as a valid stylesheet" % filepath, file=sys.stderr)
+        print(
+            "ERROR: cannot read '%s' as a valid stylesheet" % filepath, file=sys.stderr
+        )
         exit(8)
     with open(filepath, "r+") as fp:
         style = css_load(filepath)

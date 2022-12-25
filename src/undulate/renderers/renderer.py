@@ -3,24 +3,25 @@ renderer.py declare the logic to render waveforms
 into different format
 """
 
-import re
 import copy
-import undulate.skin
-import undulate.logger as log
-from undulate.skin import style_in_kwargs, get_style, SizeUnit, text_bbox
+import re
 from math import floor
+from typing import List
+
+import undulate.logger as log
+import undulate.skin
 from undulate.bricks.generic import (
+    ArrowDescription,
     Brick,
     BrickFactory,
     FilterBank,
     NodeBank,
     Point,
     ShapeFactory,
-    safe_eval,
-    ArrowDescription,
     SplineSegment,
+    safe_eval,
 )
-from typing import List
+from undulate.skin import SizeUnit, get_style, style_in_kwargs, text_bbox
 
 # Counter for unique id generation
 #: counter of group of wave unique id
@@ -622,7 +623,9 @@ class Renderer:
             x = max(0, pos) - max(0, phase)
             if brick.symbol == "|":
                 x = pos - brick_width + gap_offset - brick.slewing
-            brick.args.update({"extra": self.translate(x, 0, dont_touch=True), "pos_x": x})
+            brick.args.update(
+                {"extra": self.translate(x, 0, dont_touch=True), "pos_x": x}
+            )
             # add style informations
             brick.args.update(style_in_kwargs(**kwargs))
             # generate the brick
@@ -731,7 +734,9 @@ class Renderer:
         # options for reserved space for signal names
         name_font_size = get_style("text").get("font-size") or (1.0, SizeUnit.EM)
         name_font_size = name_font_size[0] * name_font_size[1].value
-        offsetx = kwargs.get("offsetx", max(_default_offset_x, default=0) * name_font_size)
+        offsetx = kwargs.get(
+            "offsetx", max(_default_offset_x, default=0) * name_font_size
+        )
         offsety = kwargs.get("offsety", 0)
         # options for appearance
         # group delimiter (image size)
@@ -899,7 +904,7 @@ class Renderer:
             }
         )
         # return kind of a viewport
-        x, y, n, keys = [0], (brick_height + separation) if depth > 1 else 0, 0, [0]
+        x, y, n, keys = [0], (brick_height + separation) if depth > 1 else 0, 0, ""
         # look through all wavelanes
         for wavetitle in wavelanes.keys():
             if not isinstance(wavelanes[wavetitle], dict):
@@ -931,8 +936,7 @@ class Renderer:
                 # estimate height
                 if wavelanes[wavetitle].get("overlay", False):
                     dy = 0
-                _, _, tw, _ = text_bbox(None, "title", wavetitle, None)
-                keys.append(tw)
+                keys = keys if len(keys) > len(wavetitle) else wavetitle
             # if it is only spacers allocate space
             elif Renderer.is_spacer(wavetitle) or "node" in wavelanes[wavetitle]:
                 pass
@@ -942,11 +946,11 @@ class Renderer:
                 lkeys, _x, dy, _n = self.size(wavelanes[wavetitle], depth + 1, **kwargs)
                 x.append(_x)
                 n += _n
-                keys.append(lkeys)
+                keys = keys if len(keys) > len(lkeys) else lkeys
             else:
                 dy = 0
             y += dy
-        return (max(keys), max(x), y, n)
+        return (keys, max(x), y, n)
 
     def draw(self, wavelanes, **kwargs) -> str:
         """
