@@ -340,5 +340,5 @@ def update_style(filepath: str):
         )
         exit(8)
     with open(filepath, "r+") as fp:
-        style = css_load(filepath)
+        style = css.load(filepath)
     DEFAULT_STYLE.update(style)
