@@ -12,8 +12,10 @@ from undulate.skin import (
     DEFAULT_STYLE,
     DEFINITION,
     Engine,
+    SizeUnit,
     css_from_rule,
     css_from_style,
+    get_style,
     style_in_kwargs,
     text_bbox,
 )
@@ -197,7 +199,9 @@ class SvgRenderer(Renderer):
         longest_wavename, width, height, n = self.size(wavelanes, **kwargs)
         # remove offset for the name in register
         if is_reg:
-            height += (n + 1) * 12
+            s, u = get_style("attr").get("font-size", (9, SizeUnit.PX))
+            height += (n + 1) * 1.5 * s * u.value
+
         # consider padding of root
         root_style = get_style("root")
         val_top, unit_top = root_style.get("padding-top", (0.0, SizeUnit.PX))
