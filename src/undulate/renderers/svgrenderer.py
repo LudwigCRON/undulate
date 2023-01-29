@@ -214,7 +214,7 @@ class SvgRenderer(Renderer):
         )
         rpt, rpt_u = skin.get_style("root").get("padding-top", (1, SizeUnit.EM))
         rpb, rpb_u = skin.get_style("root").get("padding-bottom", (1, SizeUnit.EM))
-        mask_extra_height = rpt * rpt_u.value + rpb * rpb_u.value
+        mask_extra_height = rpt * rpt_u.value + rpb * rpb_u.value + brick_height
         with open(filename, "w+") as fp:
             fp.write(
                 '<svg xmlns="http://www.w3.org/2000/svg" width="%f" height="%f" '
