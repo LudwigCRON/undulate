@@ -629,7 +629,7 @@ class Up(Brick):
 
     def __init__(self, **kwargs):
         Brick.__init__(self, **kwargs)
-        self.first_y = self.height
+        self.first_y = 0.0
         if math.isnan(self.last_y):
             self.last_y = self.height / 2
         self.dt = abs(self.first_y - self.last_y) * self.slewing / self.height
@@ -830,8 +830,8 @@ def filter_repeat(waveform: List[Brick]) -> List[Brick]:
             previous_symbol = brick.symbol
             previous_index = len(ans) - 1
             continue
-        # always repeat a clock signal and after gap repeat the last valid symbol
-        if "clock" in BrickFactory.tags.get(previous_symbol, []) or previous_symbol == "|":
+        # always repeat a clock signal
+        if "clock" in BrickFactory.tags.get(previous_symbol, []):
             ans.append(BrickFactory.create(previous_symbol, **brick.args))
         # extend the width of other symbols
         else:

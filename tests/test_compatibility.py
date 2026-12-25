@@ -124,6 +124,28 @@ class TestClockCompatibility(unittest.TestCase):
             self.assertEqual(bricks[0].first_y, expected_y, wave)
             self.assertEqual(bricks[0].paths[0].object[2].y, expected_y, wave)
 
+    def test_gap_layout_no_drift_and_repeat(self) -> None:
+        """Gap must overlay without advancing layout position even when scaled."""
+        # Test repeat after gap on clock and non-clock signals
+        clk_bricks = self.renderer._reduce_wavelane("t", "p|.p", [], width=80)
+        self.assertEqual([b.symbol for b in clk_bricks], ["p", "p", "|", "p", "p"])
+
+        lvl_bricks = self.renderer._reduce_wavelane("t", "0|.1", [], width=80)
+        self.assertEqual([b.symbol for b in lvl_bricks], ["0", "|", "1"])
+        self.assertEqual(lvl_bricks[0].width, 60.0)
+
+        # Test layout position with period=2 (brick.width != unscaled brick_width)
+        svg = self.renderer.wavelane("t", "0|1", width=120, period=2)
+        self.assertIn('data-symbol="1"  transform="translate(80.000000, 0.000000)"', svg)
+
+    def test_up_first_y_and_slope(self) -> None:
+        """Up (u) must set first_y=0.0 so its slewing slope matches Down (d)."""
+        up_bricks = self.renderer._reduce_wavelane("t", "0u", [], width=40, slewing=4)
+        down_bricks = self.renderer._reduce_wavelane("t", "1d", [], width=40, slewing=4)
+        self.assertEqual(up_bricks[1].first_y, 0.0)
+        self.assertEqual(up_bricks[1].dt, down_bricks[1].dt)
+        self.assertAlmostEqual(up_bricks[1].dt, 4.0, places=6)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

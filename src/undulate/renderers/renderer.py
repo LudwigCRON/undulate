@@ -617,7 +617,7 @@ class Renderer:
                 pos = brick.args.get("phase", 0.0)
             # prune the properties
             if brick.symbol == "|":
-                pos -= brick_width
+                pos -= brick.width
             x = pos
             brick.args.update(
                 {"extra": self.translate(x, 0, dont_touch=True), "pos_x": x}
