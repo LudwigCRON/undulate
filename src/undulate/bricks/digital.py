@@ -967,6 +967,8 @@ def filter_data_transition(waveform: List[Brick]) -> List[Brick]:
             previous_brick = BrickFactory.create(
                 previous_brick.symbol, **previous_brick.args
             )
+            if ans:
+                ans[-1] = previous_brick
         # adjust transition from 0x= 1x=
         if (
             "data" not in BrickFactory.tags[pprevious_brick.symbol]
@@ -982,6 +984,8 @@ def filter_data_transition(waveform: List[Brick]) -> List[Brick]:
             previous_brick = BrickFactory.create(
                 previous_brick.symbol, **previous_brick.args
             )
+            if ans:
+                ans[-1] = previous_brick
         # identic consecutive block
         if brick.symbol == previous_brick.symbol:
             # two data brick with same data
@@ -995,6 +999,8 @@ def filter_data_transition(waveform: List[Brick]) -> List[Brick]:
                     previous_brick = BrickFactory.create(
                         previous_brick.symbol, **previous_brick.args
                     )
+                    if ans:
+                        ans[-1] = previous_brick
         ans.append(BrickFactory.create(brick.symbol, **brick.args))
         if "repeat" not in BrickFactory.tags[brick.symbol]:
             if (
@@ -1005,6 +1011,8 @@ def filter_data_transition(waveform: List[Brick]) -> List[Brick]:
                 previous_brick = BrickFactory.create(
                     previous_brick.symbol, **previous_brick.args
                 )
+                if len(ans) >= 2:
+                    ans[-2] = previous_brick
         pprevious_brick = previous_brick
         previous_brick = ans[-1]
     return ans

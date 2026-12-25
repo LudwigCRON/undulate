@@ -90,6 +90,40 @@ class TestClockCompatibility(unittest.TestCase):
             self.assertEqual(len(bricks[1].arrows), 1, wave)
             self.assertAlmostEqual(bricks[1].arrows[0].object.x, 2.0, places=6)
 
+    def test_data_to_space_end_transition(self) -> None:
+        """Data followed by space must suppress the end transition on the data brick."""
+        bricks = self.renderer._reduce_wavelane("t", "= ", [], width=40)
+        self.assertTrue(bricks[0].ignore_end_transition)
+        self.assertEqual(len(bricks[0].paths), 2)
+
+    def test_level_unknown_data_transition_only(self) -> None:
+        """0x= and 1x= must apply transition_only to the intermediate x brick."""
+        for wave, expected_last_y in [("0x=", 20.0), ("1x=", 0.0)]:
+            bricks = self.renderer._reduce_wavelane("t", wave, [], width=60)
+            self.assertTrue(bricks[1].args.get("transition_only"), wave)
+            self.assertEqual(bricks[1].last_y, expected_last_y, wave)
+            self.assertEqual(
+                bricks[1].paths[0].object[3].y,
+                bricks[1].height - expected_last_y,
+                wave,
+            )
+
+    def test_identical_consecutive_data_merge(self) -> None:
+        """Adjacent identical data bricks with the same data must suppress inner edges."""
+        bricks = self.renderer._reduce_wavelane(
+            "t", "33", [], width=40, data=["A", "A"]
+        )
+        self.assertTrue(bricks[0].ignore_end_transition)
+        self.assertTrue(bricks[1].ignore_start_transition)
+        self.assertEqual(len(bricks[1].texts), 0)
+
+    def test_data_to_level_first_y(self) -> None:
+        """Data followed by 0 or 1 must propagate first_y to the data brick."""
+        for wave, expected_y in [("=0", 20.0), ("=1", 0.0)]:
+            bricks = self.renderer._reduce_wavelane("t", wave, [], width=40)
+            self.assertEqual(bricks[0].first_y, expected_y, wave)
+            self.assertEqual(bricks[0].paths[0].object[2].y, expected_y, wave)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
