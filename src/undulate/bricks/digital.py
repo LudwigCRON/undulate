@@ -33,12 +33,11 @@ class Nclk(Brick):
     def __init__(self, **kwargs) -> None:
         Brick.__init__(self, **kwargs)
         duty_cycle = kwargs.get("duty_cycle", 0.5)
-        if self.ignore_end_transition:
-            self.first_y = 0.0
-        elif math.isnan(self.first_y):
-            self.first_y = self.height / 2
+        self.first_y = 0.0
         if self.is_first:
             self.last_y = 0.0
+        elif self.ignore_start_transition:
+            self.last_y = self.height
         elif math.isnan(self.last_y):
             self.last_y = self.height / 2
         self.dt = abs(self.height - self.last_y) * self.slewing / self.height
@@ -70,12 +69,15 @@ class NclkArrow(Nclk):
     def __init__(self, **kwargs) -> None:
         Nclk.__init__(self, **kwargs)
         # add arrow
+        if self.ignore_start_transition or self.last_y >= self.height:
+            return None
         arrow_angle = -math.atan2(-self.height, self.slewing) * 180 / math.pi
+        arrow_x = max(0.0, (self.height / 2 - self.last_y) * self.slewing / self.height)
         self.arrows.append(
             Drawable(
                 "arrow",
                 ArrowDescription(
-                    self.dt * (self.height / 2 - self.last_y) / self.height,
+                    arrow_x,
                     self.height / 2,
                     arrow_angle,
                 ),
@@ -95,12 +97,11 @@ class Pclk(Brick):
     def __init__(self, **kwargs):
         Brick.__init__(self, **kwargs)
         duty_cycle = kwargs.get("duty_cycle", 0.5)
-        if self.ignore_end_transition:
-            self.first_y = self.height
-        elif math.isnan(self.first_y):
-            self.first_y = self.height / 2
+        self.first_y = self.height
         if self.is_first:
             self.last_y = self.height
+        elif self.ignore_start_transition:
+            self.last_y = 0.0
         elif math.isnan(self.last_y):
             self.last_y = self.height / 2
         self.dt = self.last_y * self.slewing / self.height
@@ -132,14 +133,15 @@ class PclkArrow(Pclk):
     def __init__(self, **kwargs) -> None:
         Pclk.__init__(self, **kwargs)
         # add arrow
-        if self.ignore_start_transition:
+        if self.ignore_start_transition or self.last_y <= 0.0:
             return None
         arrow_angle = math.atan2(-self.height, self.slewing) * 180 / math.pi
+        arrow_x = max(0.0, (self.last_y - self.height / 2) * self.slewing / self.height)
         self.arrows.append(
             Drawable(
                 "arrow",
                 ArrowDescription(
-                    self.dt * (self.last_y - self.height / 2) / self.height,
+                    arrow_x,
                     self.height / 2,
                     arrow_angle,
                 ),
@@ -189,14 +191,15 @@ class LowArrow(Low):
     def __init__(self, **kwargs) -> None:
         Low.__init__(self, **kwargs)
         # add arrow
-        if self.is_first or self.ignore_start_transition:
+        if self.is_first or self.ignore_start_transition or self.last_y >= self.height:
             return None
         arrow_angle = -math.atan2(-self.height, self.slewing) * 180 / math.pi
+        arrow_x = max(0.0, (self.height / 2 - self.last_y) * self.slewing / self.height)
         self.arrows.append(
             Drawable(
                 "arrow",
                 ArrowDescription(
-                    self.dt * (self.height / 2 - self.last_y) / self.height,
+                    arrow_x,
                     self.height / 2,
                     arrow_angle,
                 ),
@@ -242,11 +245,12 @@ class HighArrow(High):
     def __init__(self, **kwargs):
         High.__init__(self, **kwargs)
         # add arrow
-        if self.is_first or self.ignore_start_transition:
+        if self.is_first or self.ignore_start_transition or self.last_y <= 0.0:
             return None
         arrow_angle = math.atan2(-self.height, self.slewing) * 180 / math.pi
+        arrow_x = max(0.0, (self.last_y - self.height / 2) * self.slewing / self.height)
         self.arrows.append(
-            Drawable("arrow", ArrowDescription(self.dt / 2, self.height / 2, arrow_angle))
+            Drawable("arrow", ArrowDescription(arrow_x, self.height / 2, arrow_angle))
         )
 
 
@@ -908,7 +912,6 @@ def filter_clock_transition(waveform: List[Brick]) -> List[Brick]:
             "ll",
             "hh",
             "hp",
-            "hn",
             "nh",
             "ln",
             "pl",
