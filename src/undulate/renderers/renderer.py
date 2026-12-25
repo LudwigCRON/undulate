@@ -4,11 +4,11 @@ into different format
 """
 
 import copy
+import re
 from math import floor
 from typing import List
 
 import undulate.logger as log
-import undulate.skin
 import undulate.skin as skin
 from undulate.bricks.generic import (
     ArrowDescription,
@@ -22,7 +22,6 @@ from undulate.bricks.generic import (
     safe_eval,
 )
 from undulate.parsers.css import SizeUnit
-from undulate.skin import SizeUnit, get_style, style_in_kwargs, text_bbox
 
 # Counter for unique id generation
 #: counter of group of wave unique id
@@ -501,7 +500,7 @@ class Renderer:
         brick_height = kwargs.get("brick_height", 20) * kwargs.get("vscale", 1)
         kw = {
             k: kwargs.get(k)
-            for k in kwargs.keys()
+            for k in kwargs
             if k in ["fill", "stroke", "font", "font-weight"]
         }
         if Renderer.is_spacer(name):
@@ -601,8 +600,6 @@ class Renderer:
             extra (str): extra information given to self.group()
             y (float): global y position of the wavelane in the drawing context
         """
-        # options
-        brick_width = kwargs.get("brick_width", 20) * kwargs.get("hscale", 1)
         # pre-process nodes
         nodes, *expended_names = kwargs.get("node", "").split(" ")
         nodes = [expended_names.pop(0) if node == "#" else node for node in nodes]
@@ -648,7 +645,7 @@ class Renderer:
         # wrap the wavelane
         return self.group(
             _gen,
-            name if name else "wavelane_%d_%d" % (_WAVEGROUP_COUNT, _WAVE_COUNT),
+            name if name else f"wavelane_{_WAVEGROUP_COUNT}_{_WAVE_COUNT}",
             extra=extra,
         )
 
@@ -672,7 +669,7 @@ class Renderer:
 
         def _gen():
             ans = ""
-            for k in range(0, int(width / step)):
+            for k in range(int(width / step)):
                 x = step * k
                 ans += self.path(
                     [Point(x, 0), Point(x, height - offsety)],
@@ -684,7 +681,7 @@ class Renderer:
 
         return self.group(
             _gen,
-            "ticks_%d" % _WAVEGROUP_COUNT,
+            f"ticks_{_WAVEGROUP_COUNT}",
             extra=self.translate(offsetx + phase * width, 0),
         )
 
@@ -747,7 +744,7 @@ class Renderer:
             # create a label and separator to identify groups of signals
             if depth > 1:
                 # get font size for position estimation
-                grp_font_size = skin.get_style("h%d" % depth).get("font-size") or (
+                grp_font_size = skin.get_style(f"h{depth}").get("font-size") or (
                     1.0,
                     SizeUnit.EM,
                 )
@@ -757,7 +754,7 @@ class Renderer:
                     0,
                     offset.y + separation + brick_height * 0.9 - grp_font_size,
                     name,
-                    style_repr="h%d" % depth,
+                    style_repr=f"h{depth}",
                     **kwargs,
                 )
                 # add group separator
@@ -900,7 +897,7 @@ class Renderer:
         # return kind of a viewport
         x, y, n, keys = [0], (brick_height + separation) if depth > 1 else 0, 0, ""
         # look through all wavelanes
-        for wavetitle in wavelanes.keys():
+        for wavetitle in wavelanes:
             if not isinstance(wavelanes[wavetitle], dict):
                 continue
             # add some extra for attr in registers
