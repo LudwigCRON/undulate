@@ -4,21 +4,20 @@
 Command line interface to draw your waveforms
 """
 
-import os
-import json
 import argparse
-import traceback
 import importlib
-
-import undulate.logger as log
-import undulate.skin as skin
-import undulate.parsers.register as register
-
+import json
+import os
+import sys
 from pprint import pprint
 from typing import Any, Tuple
 
+import undulate.logger as log
+import undulate.parsers.register as register
+import undulate.skin as skin
 
 CONFIG_FILE = os.path.join(os.path.dirname(__file__), "plugins.json")
+
 
 # ==== Parser Selection ====
 def parse(filepath: str) -> Tuple[bool, Any]:
@@ -146,10 +145,18 @@ def main():
         "-i", "--input", help="path to the input text file", default=None, type=str
     )
     parser.add_argument(
-        "-f", "--format", help="file format of the output", default="cairo-png", type=str
+        "-f",
+        "--format",
+        help="file format of the output",
+        default="cairo-png",
+        type=str,
     )
     parser.add_argument(
-        "-r", "--is_reg", help="is register description", action="store_true", default=False
+        "-r",
+        "--is_reg",
+        help="is register description",
+        action="store_true",
+        default=False,
     )
     parser.add_argument(
         "-d",

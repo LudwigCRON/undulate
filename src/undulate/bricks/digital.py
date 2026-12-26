@@ -301,13 +301,13 @@ class Zero(Brick):
         elif math.isnan(self.last_y):
             self.last_y = self.height / 2
         # add shape
+        self.dt = self.slew_dt(self.height)
         self.paths.append(
             Drawable(
                 "path",
                 [
                     Point(0.0, self.last_y),
-                    Point(self.slewing / 2, self.last_y),
-                    Point(self.slewing, self.height),
+                    Point(self.dt, self.height),
                     Point(self.width, self.height),
                 ],
             )
@@ -332,13 +332,13 @@ class One(Brick):
         elif math.isnan(self.last_y):
             self.last_y = self.height / 2
         # add shape
+        self.dt = self.slew_dt(0.0)
         self.paths.append(
             Drawable(
                 "path",
                 [
                     Point(0.0, self.last_y),
-                    Point(self.slewing / 2, self.last_y),
-                    Point(self.slewing, 0.0),
+                    Point(self.dt, 0.0),
                     Point(self.width, 0.0),
                 ],
             )
@@ -1046,8 +1046,8 @@ def initialize() -> None:
         "H", HighArrow, tags=["clock"], params={"slewing": 0, "period": 1}
     )
     BrickFactory.register("z", HighZ, params={"period": 1})
-    BrickFactory.register("0", Zero, params={"slewing": 0, "period": 1})
-    BrickFactory.register("1", One, params={"slewing": 0, "period": 1})
+    BrickFactory.register("0", Zero, params={"slewing": 3, "period": 1})
+    BrickFactory.register("1", One, params={"slewing": 3, "period": 1})
     BrickFactory.register(
         "2", Two, tags=["data"], params={"data": "", "slewing": 3, "period": 1}
     )
