@@ -14,10 +14,10 @@ jobs:
     # Add steps to the job
     # See: https://circleci.com/docs/2.0/configuration-reference/#steps
     steps:
+      - checkout
       - add_ssh_keys:
           fingerprints:
           - "SHA256:+ALhYeU8Lc89DDfLcSiycouIuZ5UYEOZBSXXTrP1D/c"
-      - checkout
       - run:
           name: "install undulate"
           command : "make build_dependencies && make install_pkg"
@@ -34,10 +34,10 @@ jobs:
       - image: cimg/python:3.8.11
     resource_class: small
     steps:
+      - checkout
       - add_ssh_keys:
           fingerprints:
           - "SHA256:+ALhYeU8Lc89DDfLcSiycouIuZ5UYEOZBSXXTrP1D/c"
-      - checkout
       - run:
           name: "install undulate"
           command : "make build_dependencies && make install_pkg"
@@ -54,10 +54,10 @@ jobs:
       - image: cimg/python:3.9.6
     resource_class: small
     steps:
+      - checkout
       - add_ssh_keys:
           fingerprints:
           - "SHA256:+ALhYeU8Lc89DDfLcSiycouIuZ5UYEOZBSXXTrP1D/c"
-      - checkout
       - run:
           name: "install undulate"
           command : "make build_dependencies && make install_pkg"
@@ -74,10 +74,10 @@ jobs:
       - image: cimg/python:3.10.1
     resource_class: small
     steps:
+      - checkout
       - add_ssh_keys:
           fingerprints:
           - "SHA256:+ALhYeU8Lc89DDfLcSiycouIuZ5UYEOZBSXXTrP1D/c"
-      - checkout
       - run:
           name: "install undulate"
           command : "make build_dependencies && make install_pkg"
