@@ -141,7 +141,6 @@
     stroke-width: 2;
 }
 
-
 /**** edges and connections ****/
 .edge {
     fill: none;
@@ -174,7 +173,6 @@
     fill: #000;
     stroke: none;
 }
-
 
 /**** nested group hierarchy ****/
 .h1 {
@@ -230,7 +228,6 @@
     text-align: left;
     dominant-baseline: middle;
 }
-
 
 /**** registers specific ****/
 .reg-data {

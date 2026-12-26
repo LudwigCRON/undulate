@@ -169,7 +169,7 @@ else:
         else:
             desc.style = pango.Style.NORMAL
         # normal or bold
-        w = style.get("font-weight", 200)
+        w = style.get("font-weight", 500)
         if isinstance(w, str) and "bold" in w:
             desc.weight = 700
         elif isinstance(w, int):
@@ -185,7 +185,13 @@ else:
         if font_size is not None:
             s, u = font_size
             desc.size = int(s * u.value * pango.units_from_double(1))
-        layout.alignment = pango.Alignment.CENTER
+        ta = style.get("text-align", css.TextAlign.CENTER)
+        if ta == css.TextAlign.LEFT:
+            layout.alignment = pango.Alignment.LEFT
+        elif ta == css.TextAlign.RIGHT:
+            layout.alignment = pango.Alignment.RIGHT
+        else:
+            layout.alignment = pango.Alignment.CENTER
         layout.font_description = desc
 
 
@@ -242,10 +248,8 @@ def text_bbox(context, name: str, text: str, engine: Engine, overload: dict = {}
     """
     style = get_style(name)
     if engine == Engine.CAIRO:
-        apply_cairo_style(context, name, overload)
         dummy_layout = pangocairo.create_layout(context)
-        apply_cairo_font(dummy_layout, style, {})
-        dummy_layout.alignment = pango.Alignment.CENTER
+        apply_cairo_font(dummy_layout, style, overload)
         return cairo_text_bbox(dummy_layout, style, text, overload)
     val, unit = style.get("font-size", (0.5, css.SizeUnit.EM))
     return (
@@ -347,6 +351,5 @@ def update_style(filepath: str):
             "ERROR: cannot read '%s' as a valid stylesheet" % filepath, file=sys.stderr
         )
         exit(8)
-    with open(filepath, "r+") as fp:
-        style = css.load(filepath)
+    style = css.load(filepath)
     DEFAULT_STYLE.update(style)

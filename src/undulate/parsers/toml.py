@@ -11,8 +11,10 @@ def parse(filepath: str) -> Tuple[bool, Dict]:
     try:
         import toml
 
-        with open(filepath, "r+") as fp:
+        with open(filepath, "r", encoding="utf-8") as fp:
             ans = toml.load(fp)
+    except FileNotFoundError:
+        log.fatal(log.FILE_NOT_FOUND % filepath)
     except ImportError:
         log.fatal(log.TOML_IMPORT)
     except toml.TomlDecodeError as e:

@@ -81,7 +81,10 @@ def tokenizer(stream):
                 buf = buf[:-1]
             elif prev_c == "*" and c == "/":
                 in_comment = False
-            elif not in_comment and mc not in [CSSTokenType.IGNORE, CSSTokenType.UNKNOWN]:
+            elif not in_comment and mc not in [
+                CSSTokenType.IGNORE,
+                CSSTokenType.UNKNOWN,
+            ]:
                 if token and not (c == ":" and not in_block):
                     yield (i, token_type, token)
                     buf = []
@@ -103,7 +106,11 @@ def tokenizer(stream):
                 buf.append(c)
             prev_c = c
         if buf and not in_comment:
-            yield (i, CSSTokenType.STRING if in_block else CSSTokenType.RULES, "".join(buf))
+            yield (
+                i,
+                CSSTokenType.STRING if in_block else CSSTokenType.RULES,
+                "".join(buf),
+            )
             buf = []
     yield (-1, CSSTokenType.EOF, None)
 
@@ -321,5 +328,8 @@ def parser(token_iter):
 
 
 def load(filepath: str):
-    with open(filepath, "r+") as fp:
-        return parser(tokenizer(fp))
+    try:
+        with open(filepath, "r", encoding="utf-8") as fp:
+            return parser(tokenizer(fp))
+    except FileNotFoundError:
+        log.fatal(log.FILE_NOT_FOUND % filepath)

@@ -82,13 +82,16 @@ def _prune_json(filepath: str) -> str:
     - remove final extra comma
     - parse numbers
     """
-    with open(filepath, "r+") as fp:
-        content = " ".join(
-            [
-                line[: line.find("//")] if line.find("//") >= 0 else line
-                for line in fp.readlines()
-            ]
-        )
+    try:
+        with open(filepath, "r", encoding="utf-8") as fp:
+            content = " ".join(
+                [
+                    line[: line.find("//")] if line.find("//") >= 0 else line
+                    for line in fp.readlines()
+                ]
+            )
+    except FileNotFoundError:
+        log.fatal(log.FILE_NOT_FOUND % filepath)
     if not content:
         log.fatal(log.FILE_EMPTY)
     # add double quotes around strings

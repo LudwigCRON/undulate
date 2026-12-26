@@ -11,8 +11,10 @@ def parse(filepath: str) -> Tuple[bool, Dict]:
     try:
         import yaml
 
-        with open(filepath, "r+") as fp:
-            ans = yaml.load(fp, Loader=yaml.Loader)
+        with open(filepath, "r", encoding="utf-8") as fp:
+            ans = yaml.safe_load(fp)
+    except FileNotFoundError:
+        log.fatal(log.FILE_NOT_FOUND % filepath)
     except ImportError:
         log.fatal(log.YAML_IMPORT)
     except yaml.YAMLError as e:
