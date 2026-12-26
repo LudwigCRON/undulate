@@ -116,6 +116,7 @@ else:
         """
         offset calculation for text alignment
         """
+        style = dict(style)
         style.update(overload)
         ta = style.get("text-align", css.TextAlign.CENTER)
         ba = style.get("dominant-baseline", "middle")
@@ -136,6 +137,7 @@ else:
         return size of the text for a given font
         can differ as not using the pango backend
         """
+        style = dict(style)
         style.update(overload)
         ta = style.get("text-align", css.TextAlign.CENTER)
         layout.apply_markup(text)
