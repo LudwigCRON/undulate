@@ -1,11 +1,13 @@
 [run]
 branch = True
 include =
-    */site-packages/undulate/*
-omit = 
+    */site-packages/unudlate/*
+omit =
     */site-packages/toml/*.py
     */site-packages/yaml/*.py
     */site-packages/cairo/*.py
+    */site-packages/coverage/*.py
+    test_*.py
 
 [report]
 ignore_errors = True

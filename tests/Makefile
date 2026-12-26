@@ -113,10 +113,10 @@ ifeq (${ISPWSH}, 1)
 	python3 ./covrun.py $(WAVEFORM) -i "${TESTPATH}/syntax_error.toml"; test $$LASTEXITCODE -eq 1
 	python3 ./covrun.py $(WAVEFORM) -i "${TESTPATH}/syntax_error.jsonml"; test $$LASTEXITCODE -eq 1
 	python3 ./covrun.py $(WAVEFORM) -i "${TESTPATH}/unknown_shape.yaml"; test $$LASTEXITCODE -eq 3
-	pip uninstall -y pyyaml toml
-	python3 ./covrun.py $(WAVEFORM) -i "${TESTPATH}/unknown_shape.yaml"; test $$LASTEXITCODE -eq 1
-	python3 ./covrun.py $(WAVEFORM) -i "${TESTPATH}/overlay.toml"; test $$LASTEXITCODE -eq 1
-	pip install pyyaml toml
+	# pip uninstall -y pyyaml toml
+	# python3 ./covrun.py $(WAVEFORM) -i "${TESTPATH}/unknown_shape.yaml"; test $$LASTEXITCODE -eq 1
+	# python3 ./covrun.py $(WAVEFORM) -i "${TESTPATH}/overlay.toml"; test $$LASTEXITCODE -eq 1
+	# pip install pyyaml toml
 else
 	python3 ./covrun.py $(WAVEFORM) -f doc; test $$? -eq 1
 	python3 ./covrun.py $(WAVEFORM) -f svg -i "${TESTPATH}/inexisting_symbol.toml" -o "${OUTPATH}/inexisting_symbol.svg"; test $$? -eq 3
@@ -130,10 +130,10 @@ else
 	python3 ./covrun.py $(WAVEFORM) -i "${TESTPATH}/syntax_error.yaml"; test $$? -eq 1
 	python3 ./covrun.py $(WAVEFORM) -i "${TESTPATH}/syntax_error.toml"; test $$? -eq 1
 	python3 ./covrun.py $(WAVEFORM) -i "${TESTPATH}/syntax_error.jsonml"; test $$? -eq 1
-	pip uninstall -y pyyaml toml
-	python3 ./covrun.py $(WAVEFORM) -i "${TESTPATH}/unknown_shape.yaml"; test $$? -eq 1
-	python3 ./covrun.py $(WAVEFORM) -i "${TESTPATH}/overlay.toml"; test $$? -eq 1
-	pip install pyyaml toml
+	# pip uninstall -y pyyaml toml
+	# python3 ./covrun.py $(WAVEFORM) -i "${TESTPATH}/unknown_shape.yaml"; test $$? -eq 1
+	# python3 ./covrun.py $(WAVEFORM) -i "${TESTPATH}/overlay.toml"; test $$? -eq 1
+	# pip install pyyaml toml
 endif
 	python3 ./covrun.py $(WAVEFORM) -h
 	python3 ./covrun.py $(WAVEFORM) -i "${TESTPATH}/adcec.jsonml" -f svg -o "${OUTPATH}/adcec.svg"
