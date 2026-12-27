@@ -4,21 +4,20 @@
 Command line interface to draw your waveforms
 """
 
-import os
-import json
 import argparse
-import traceback
 import importlib
-
-import undulate.logger as log
-import undulate.skin as skin
-import undulate.parsers.register as register
-
+import json
+import os
+import sys
 from pprint import pprint
 from typing import Any, Tuple
 
+import undulate.logger as log
+import undulate.parsers.register as register
+import undulate.skin as skin
 
 CONFIG_FILE = os.path.join(os.path.dirname(__file__), "plugins.json")
+
 
 # ==== Parser Selection ====
 def parse(filepath: str) -> Tuple[bool, Any]:
@@ -32,7 +31,7 @@ def parse(filepath: str) -> Tuple[bool, Any]:
         log.fatal(log.FILE_NOT_FOUND % filepath)
     _, ext = os.path.splitext(filepath)
     # load config file
-    with open(CONFIG_FILE, "rt+") as fp:
+    with open(CONFIG_FILE, "r", encoding="utf-8") as fp:
         config = json.load(fp)
         allowed_extensions = config.get("extensions", {})
     # call appropriate parser
@@ -51,7 +50,7 @@ def process(
     eol: str,
 ) -> None:
     # load config file
-    with open(CONFIG_FILE, "rt+") as fp:
+    with open(CONFIG_FILE, "r", encoding="utf-8") as fp:
         config = json.load(fp)
         bricks_modules = config.get("bricks", [])
         rendering_engines = config.get("engines", {})
@@ -78,6 +77,10 @@ def process(
     engine_params = {
         k: v for k, v in engine_info.items() if k not in ["module", "classname"]
     }
+    if not (50 <= dpi <= 1200):
+        log.fatal(f"dpi must be in [50, 1200], got {dpi}")
+    brick_width = 28 if is_reg else 40
+    _validate_obj_bounds(obj, brick_width)
     if "dpi" in engine_params:
         engine_params["dpi"] = dpi
     renderer = renderer(**engine_params)
@@ -98,26 +101,67 @@ def process(
             eol=eol,
         )
     except Exception as e:
-        traceback.print_tb(e.__traceback__)
-        print(e)
+        print(f"ERROR: {e}", file=sys.stderr)
         exit(3)
 
 
+def _validate_obj_bounds(obj, brick_width: float) -> None:
+    if not (1 <= brick_width <= 256):
+        log.fatal(f"brick_width must be in [1, 256], got {brick_width}")
+    bounds = {
+        "period": (0, 256, False),
+        "hscale": (0, 16, False),
+        "vscale": (0, 16, False),
+        "repeat": (1, 256, True),
+    }
+
+    def _walk(node):
+        if isinstance(node, dict):
+            for key, (lo, hi, inclusive_lo) in bounds.items():
+                if key in node and node[key] is not None:
+                    val = node[key]
+                    ok = (lo <= val <= hi) if inclusive_lo else (lo < val <= hi)
+                    if not ok:
+                        bracket = "[" if inclusive_lo else "]"
+                        log.fatal(f"{key} must be in {bracket}{lo}, {hi}], got {val}")
+            for v in node.values():
+                _walk(v)
+        elif isinstance(node, list):
+            for item in node:
+                _walk(item)
+
+    _walk(obj)
+
+
 def main():
-    parser = argparse.ArgumentParser(description="waveform generator from textual format")
+    parser = argparse.ArgumentParser(
+        description="waveform generator from textual format",
+        epilog=(
+            "Parameter limits: dpi in [50, 1200], brick_width in [1, 256], "
+            "period in ]0, 256], hscale and vscale in ]0, 16], repeat in [1, 256]."
+        ),
+    )
     parser.add_argument(
         "-i", "--input", help="path to the input text file", default=None, type=str
     )
     parser.add_argument(
-        "-f", "--format", help="file format of the output", default="cairo-png", type=str
+        "-f",
+        "--format",
+        help="file format of the output",
+        default="cairo-png",
+        type=str,
     )
     parser.add_argument(
-        "-r", "--is_reg", help="is register description", action="store_true", default=False
+        "-r",
+        "--is_reg",
+        help="is register description",
+        action="store_true",
+        default=False,
     )
     parser.add_argument(
         "-d",
         "--dpi",
-        help="resolution of the image for png export",
+        help="resolution of the image for png export (in [50, 1200], default: 150.0)",
         default=150.0,
         type=float,
     )

@@ -282,11 +282,8 @@ class TermRenderer(Renderer):
         wavelanes.pop("edge", None)
         wavelanes.pop("config", None)
         lkeys, width, height, n = self.size(wavelanes, **kwargs)
-        test_text = "abcdghijmnopz"
-        _, _, tw, _ = text_bbox(None, "title", test_text, None)
-        lkeys = lkeys / tw * len(test_text)
         self.draw_width = width
-        self.offsetx = int(lkeys + self.depth(wavelanes) * 1.75)
+        self.offsetx = int(len(lkeys) + self.depth(wavelanes) * 1.75)
         self.wavegroup(
             _id,
             wavelanes,

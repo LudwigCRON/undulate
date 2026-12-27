@@ -167,6 +167,16 @@ class Brick:
         self.splines = []
         self.texts = []
 
+    def slew_dt(self, target_y: float, start_y: float = None) -> float:
+        """
+        Calculate horizontal transition duration for a constant slope (height / slewing).
+        """
+        if start_y is None:
+            start_y = self.last_y
+        if self.height == 0:
+            return 0.0
+        return abs(target_y - start_y) * self.slewing / self.height
+
     def get_last_y(self) -> float:
         """Get last y-coordinate of the brick"""
         last_point_path = max(

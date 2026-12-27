@@ -4,19 +4,13 @@ into scalable vector graphics format
 """
 
 import html
-from undulate.skin import (
-    DEFAULT_STYLE,
-    DEFINITION,
-    Engine,
-    style_in_kwargs,
-    css_from_rule,
-    css_from_style,
-    SizeUnit,
-    get_style,
-)
-from undulate.bricks.generic import ArrowDescription, SplineSegment, Point
-from undulate.renderers.renderer import Renderer
 from typing import List
+
+import undulate.skin as skin
+from undulate.bricks.generic import ArrowDescription, Point, SplineSegment
+from undulate.parsers.css import SizeUnit
+from undulate.renderers.renderer import Renderer
+from undulate.skin import Engine
 
 
 class SvgRenderer(Renderer):
@@ -65,14 +59,14 @@ class SvgRenderer(Renderer):
         Parameters:
             style_repr (optional str) : css rule, by default 'path'
         """
-        overload = style_in_kwargs(**kwargs)
+        overload = skin.style_in_kwargs(**kwargs)
         overload["fill"] = None
         path = "".join(["L%f,%f " % (v.x, v.y) for v in vertices])
         path = "M" + path[1:]
         return '<path d="%s" class="%s" style="%s" />\n' % (
             path.strip(),
             kwargs.get("style_repr", ""),
-            css_from_rule(None, overload, False),
+            skin.css_from_rule(None, overload, False),
         )
 
     def arrow(self, arrow_description: ArrowDescription, **kwargs) -> str:
@@ -86,7 +80,7 @@ class SvgRenderer(Renderer):
             style_repr (optional str) : css rule, by default 'arrow'
         """
         style_repr = kwargs.get("style_repr", "arrow")
-        overload = style_in_kwargs(**kwargs)
+        overload = skin.style_in_kwargs(**kwargs)
         transform = 'transform="translate(%f, %f) rotate(%f, 0, 0)" ' % (
             arrow_description.x,
             arrow_description.y,
@@ -96,7 +90,7 @@ class SvgRenderer(Renderer):
             '<path d="M-3.5 -3.5 L0 3.5 L3.5 -3.5 L0 -2 L-3.5 -3.5" '
             + transform
             + 'class="%s" style="%s"/>\n'
-            % (style_repr, css_from_rule(None, overload, False))
+            % (style_repr, skin.css_from_rule(None, overload, False))
         )
 
     def polygon(self, vertices: List[Point], **kwargs) -> str:
@@ -110,7 +104,7 @@ class SvgRenderer(Renderer):
         """
         extra = kwargs.get("extra")
         style = kwargs.get("style_repr")
-        overload = style_in_kwargs(**kwargs)
+        overload = skin.style_in_kwargs(**kwargs)
         if "hatch" in style or "polygon" in style or extra is None:
             extra = ""
         if callable(extra):
@@ -120,7 +114,7 @@ class SvgRenderer(Renderer):
             ans += "%f, %f " % (v.x, v.y)
         ans += '" class="%s" style="%s" %s/>\n' % (
             style,
-            css_from_rule(None, overload, False),
+            skin.css_from_rule(None, overload, False),
             extra,
         )
         return ans
@@ -134,16 +128,19 @@ class SvgRenderer(Renderer):
         Parameters:
             style_repr (optional str) : css rule, by default 'path'
         """
-        overload = style_in_kwargs(**kwargs)
+        overload = skin.style_in_kwargs(**kwargs)
         if kwargs.get("style_repr") not in ["hide", "edge-arrow"]:
             overload["fill"] = None
         path = "".join(
-            ["%s%f,%f " % (v.order, v.x, v.y) if v.order != "z" else "z" for v in vertices]
+            [
+                "%s%f,%f " % (v.order, v.x, v.y) if v.order != "z" else "z"
+                for v in vertices
+            ]
         )
         return '<path d="%s" class="%s" style="%s"/>\n' % (
             path.strip(),
             kwargs.get("style_repr", "path"),
-            css_from_rule(None, overload, False),
+            skin.css_from_rule(None, overload, False),
         )
 
     def text(self, x: float, y: float, text: str = "", **kwargs) -> str:
@@ -158,16 +155,32 @@ class SvgRenderer(Renderer):
             style_repr (optional str) : css rule, by default 'text'
         """
         css = kwargs.get("style_repr", "text")
-        overload = style_in_kwargs(**kwargs)
+        overload = skin.style_in_kwargs(**kwargs)
         overload["stroke"] = None
+        # support multiline
+        if "\n" in text:
+            _text = text.splitlines()
+            s, u = skin.get_style(css).get("font-size", (1.0, SizeUnit.EM))
+            line_height = s * u.value * 1.25
+            # offset to vertically center the text and work by delta dy
+            y -= (len(_text) - 1) * 0.5 * line_height
+            for i, line in enumerate(_text):
+                _text[i] = "<tspan x='%f' dy='%f'>%s</tspan>" % (
+                    x,
+                    0 if i == 0 else line_height,
+                    html.escape(line),
+                )
+            text = "\n".join(_text)
+        else:
+            text = html.escape(text)
         if css:
             css = 'class="%s"' % css
         return '<text x="%f" y="%f" %s style="%s">%s</text>\n' % (
             x,
             y,
             css,
-            css_from_rule(None, overload, False),
-            html.escape(str(text)),
+            skin.css_from_rule(None, overload, False),
+            str(text),
         )
 
     def translate(self, x: float, y: float, **kwargs) -> str:
@@ -191,26 +204,34 @@ class SvgRenderer(Renderer):
         brick_width = kwargs.get("brick_width", 40)
         brick_height = kwargs.get("brick_height", 20)
         is_reg = kwargs.get("is_reg", False)
-        lkeys, width, height, n = self.size(wavelanes, **kwargs)
+        longest_wavename, width, height, n = self.size(wavelanes, **kwargs)
         # remove offset for the name in register
         if is_reg:
-            height += (n + 1) * 12
-        # consider padding of root
-        root_style = get_style("root")
-        val_top, unit_top = root_style.get("padding-top", (0.0, SizeUnit.PX))
-        val_bot, unit_bot = root_style.get("padding-bottom", (0.0, SizeUnit.PX))
-        height += (val_top * unit_top.value) + (val_bot * unit_bot.value)
+            s, u = skin.get_style("attr").get("font-size", (9, SizeUnit.PX))
+            height += (n + 1) * 1.5 * s * u.value
+        _, _, self.offsetx, _ = skin.text_bbox(
+            None, "title", longest_wavename, Engine.SVG
+        )
+        rpt, rpt_u = skin.get_style("root").get("padding-top", (1, SizeUnit.EM))
+        rpb, rpb_u = skin.get_style("root").get("padding-bottom", (1, SizeUnit.EM))
+        mask_extra_height = rpt * rpt_u.value + rpb * rpb_u.value + brick_height
         with open(filename, "w+") as fp:
             fp.write(
                 '<svg xmlns="http://www.w3.org/2000/svg" width="%f" height="%f" '
-                % (width + lkeys + 11, height)
+                % (width + self.offsetx + 10, height)
             )
-            fp.write('viewBox="-1 -1 %f %f">\n' % (width + lkeys + 1, height))
+            fp.write(
+                'viewBox="-1 -1 %f %f">\n' % (width + self.offsetx + 10, height + 2)
+            )
             fp.write("<style>\n")
-            fp.write(css_from_style(DEFAULT_STYLE))
+            fp.write(skin.css_from_style(skin.DEFAULT_STYLE))
             fp.write("\n.wave {mask: url(#wavezone);}\n")
             fp.write("</style>\n")
-            fp.write(DEFINITION.format(int(lkeys), int(width), int(height)))
+            fp.write(
+                skin.DEFINITION.format(
+                    int(self.offsetx + 8), int(width), int(height + mask_extra_height)
+                )
+            )
             fp.write(
                 self.wavegroup(
                     _id,
@@ -219,7 +240,7 @@ class SvgRenderer(Renderer):
                     brick_height=brick_height,
                     width=width,
                     height=height,
-                    offsetx=lkeys,
+                    offsetx=self.offsetx + 8,
                 )[1]
             )
             fp.write("\n</svg>")

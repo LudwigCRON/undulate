@@ -8,7 +8,7 @@ from typing import Iterable
 # ==== configure log utility ====
 conf_path = os.path.join(os.path.dirname(__file__), "logging.json")
 conf_path = conf_path.replace("\\", "/")
-with open(conf_path, "r+") as fp:
+with open(conf_path, "r", encoding="utf-8") as fp:
     logging.config.dictConfig(json.load(fp))
 
 YAML_IMPORT = "To read yaml file PyYAML is required. Run 'pip install pyyaml'"

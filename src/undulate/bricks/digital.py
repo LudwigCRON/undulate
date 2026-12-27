@@ -3,6 +3,7 @@ digital.py declare the basic building block
 to generate a digital waveform
 """
 # TODO: migrate Garbage follow_data to generic custom filtering functions
+# TODO: simplify filter 1 filter per transition change
 
 import math
 import undulate.logger as log
@@ -32,12 +33,11 @@ class Nclk(Brick):
     def __init__(self, **kwargs) -> None:
         Brick.__init__(self, **kwargs)
         duty_cycle = kwargs.get("duty_cycle", 0.5)
-        if self.ignore_end_transition:
-            self.first_y = 0.0
-        elif math.isnan(self.first_y):
-            self.first_y = self.height / 2
+        self.first_y = 0.0
         if self.is_first:
             self.last_y = 0.0
+        elif self.ignore_start_transition:
+            self.last_y = self.height
         elif math.isnan(self.last_y):
             self.last_y = self.height / 2
         self.dt = abs(self.height - self.last_y) * self.slewing / self.height
@@ -69,12 +69,15 @@ class NclkArrow(Nclk):
     def __init__(self, **kwargs) -> None:
         Nclk.__init__(self, **kwargs)
         # add arrow
+        if self.ignore_start_transition or self.last_y >= self.height:
+            return None
         arrow_angle = -math.atan2(-self.height, self.slewing) * 180 / math.pi
+        arrow_x = max(0.0, (self.height / 2 - self.last_y) * self.slewing / self.height)
         self.arrows.append(
             Drawable(
                 "arrow",
                 ArrowDescription(
-                    self.dt * (self.height / 2 - self.last_y) / self.height,
+                    arrow_x,
                     self.height / 2,
                     arrow_angle,
                 ),
@@ -94,12 +97,11 @@ class Pclk(Brick):
     def __init__(self, **kwargs):
         Brick.__init__(self, **kwargs)
         duty_cycle = kwargs.get("duty_cycle", 0.5)
-        if self.ignore_end_transition:
-            self.first_y = self.height
-        elif math.isnan(self.first_y):
-            self.first_y = self.height / 2
+        self.first_y = self.height
         if self.is_first:
             self.last_y = self.height
+        elif self.ignore_start_transition:
+            self.last_y = 0.0
         elif math.isnan(self.last_y):
             self.last_y = self.height / 2
         self.dt = self.last_y * self.slewing / self.height
@@ -131,14 +133,15 @@ class PclkArrow(Pclk):
     def __init__(self, **kwargs) -> None:
         Pclk.__init__(self, **kwargs)
         # add arrow
-        if self.ignore_start_transition:
+        if self.ignore_start_transition or self.last_y <= 0.0:
             return None
         arrow_angle = math.atan2(-self.height, self.slewing) * 180 / math.pi
+        arrow_x = max(0.0, (self.last_y - self.height / 2) * self.slewing / self.height)
         self.arrows.append(
             Drawable(
                 "arrow",
                 ArrowDescription(
-                    self.dt * (self.last_y - self.height / 2) / self.height,
+                    arrow_x,
                     self.height / 2,
                     arrow_angle,
                 ),
@@ -188,14 +191,15 @@ class LowArrow(Low):
     def __init__(self, **kwargs) -> None:
         Low.__init__(self, **kwargs)
         # add arrow
-        if self.is_first or self.ignore_start_transition:
+        if self.is_first or self.ignore_start_transition or self.last_y >= self.height:
             return None
         arrow_angle = -math.atan2(-self.height, self.slewing) * 180 / math.pi
+        arrow_x = max(0.0, (self.height / 2 - self.last_y) * self.slewing / self.height)
         self.arrows.append(
             Drawable(
                 "arrow",
                 ArrowDescription(
-                    self.dt * (self.height / 2 - self.last_y) / self.height,
+                    arrow_x,
                     self.height / 2,
                     arrow_angle,
                 ),
@@ -241,11 +245,12 @@ class HighArrow(High):
     def __init__(self, **kwargs):
         High.__init__(self, **kwargs)
         # add arrow
-        if self.is_first or self.ignore_start_transition:
+        if self.is_first or self.ignore_start_transition or self.last_y <= 0.0:
             return None
         arrow_angle = math.atan2(-self.height, self.slewing) * 180 / math.pi
+        arrow_x = max(0.0, (self.last_y - self.height / 2) * self.slewing / self.height)
         self.arrows.append(
-            Drawable("arrow", ArrowDescription(self.dt / 2, self.height / 2, arrow_angle))
+            Drawable("arrow", ArrowDescription(arrow_x, self.height / 2, arrow_angle))
         )
 
 
@@ -296,13 +301,13 @@ class Zero(Brick):
         elif math.isnan(self.last_y):
             self.last_y = self.height / 2
         # add shape
+        self.dt = self.slew_dt(self.height)
         self.paths.append(
             Drawable(
                 "path",
                 [
                     Point(0.0, self.last_y),
-                    Point(self.slewing / 2, self.last_y),
-                    Point(self.slewing, self.height),
+                    Point(self.dt, self.height),
                     Point(self.width, self.height),
                 ],
             )
@@ -327,13 +332,13 @@ class One(Brick):
         elif math.isnan(self.last_y):
             self.last_y = self.height / 2
         # add shape
+        self.dt = self.slew_dt(0.0)
         self.paths.append(
             Drawable(
                 "path",
                 [
                     Point(0.0, self.last_y),
-                    Point(self.slewing / 2, self.last_y),
-                    Point(self.slewing, 0.0),
+                    Point(self.dt, 0.0),
                     Point(self.width, 0.0),
                 ],
             )
@@ -354,143 +359,35 @@ class Garbage(Brick):
         follow_data = kwargs.get("follow_data", False)
         if math.isnan(self.last_y):
             self.last_y = self.height / 2
+        if math.isnan(self.first_y):
+            self.first_y = self.last_y
         # add shape
         if follow_data:
-            self.paths.append(
-                Drawable(
-                    "path",
-                    [
-                        Point(
-                            self.slewing,
-                            self.last_y if not self.ignore_start_transition else 0.0,
-                        ),
-                        Point(0.0, 0.0),
-                        Point(self.width - self.slewing, 0.0),
-                        Point(
-                            self.width,
-                            self.height / 2 if not self.ignore_end_transition else 0.0,
-                        ),
-                    ],
-                )
-            )
-            self.paths.append(
-                Drawable(
-                    "path",
-                    [
-                        Point(
-                            self.slewing,
-                            self.last_y
-                            if not self.ignore_start_transition
-                            else self.height,
-                        ),
-                        Point(0.0, self.height),
-                        Point(self.width - self.slewing, self.height),
-                        Point(
-                            self.width,
-                            self.height / 2 if not self.ignore_end_transition else 0.0,
-                        ),
-                    ],
-                )
-            )
+            _tmp = [
+                Point(0.0, self.last_y),
+                Point(-self.slewing, self.height),
+                Point(self.width - self.slewing, self.height),
+                Point(self.width, self.first_y),
+                Point(self.width - self.slewing, 0.0),
+                Point(-self.slewing, 0.0),
+                Point(0.0, self.last_y),
+            ]
         else:
-            self.paths.append(
-                Drawable(
-                    "path",
-                    [
-                        Point(
-                            0.0, self.last_y if not self.ignore_start_transition else 0.0
-                        ),
-                        Point(
-                            self.slewing if not self.ignore_start_transition else 0.0, 0.0
-                        ),
-                        Point(self.width, 0.0),
-                        Point(
-                            self.width - self.slewing,
-                            self.height / 2 if not self.ignore_end_transition else 0.0,
-                        ),
-                    ],
-                )
-            )
-            self.paths.append(
-                Drawable(
-                    "path",
-                    [
-                        Point(
-                            0.0,
-                            self.last_y
-                            if not self.ignore_start_transition
-                            else self.height,
-                        ),
-                        Point(
-                            self.slewing if not self.ignore_start_transition else 0.0,
-                            self.height,
-                        ),
-                        Point(self.width, self.height),
-                        Point(
-                            self.width - self.slewing,
-                            self.height / 2 if not self.ignore_end_transition else 0.0,
-                        ),
-                    ],
-                )
-            )
+            _tmp = [
+                Point(0.0, self.last_y),
+                Point(self.slewing, self.height),
+                Point(self.width + self.slewing, self.height),
+                Point(self.width, self.first_y),
+                Point(self.width + self.slewing, 0.0),
+                Point(self.slewing, 0.0),
+                Point(0.0, self.last_y),
+            ]
+        self.paths.append(Drawable("path", _tmp))
         # add background
-        if follow_data:
-            self.polygons.append(
-                Drawable(
-                    "hatch",
-                    [
-                        Point(self.slewing, self.last_y),
-                        Point(0.0, 0.0),
-                        Point(
-                            self.width - self.slewing
-                            if not self.ignore_end_transition
-                            else self.width,
-                            0.0,
-                        ),
-                        Point(
-                            self.width,
-                            self.height / 2 if not self.ignore_end_transition else 0.0,
-                        ),
-                        Point(
-                            self.width - self.slewing
-                            if not self.ignore_end_transition
-                            else self.width,
-                            self.height,
-                        ),
-                        Point(0.0, self.height),
-                        Point(self.slewing, self.last_y),
-                    ],
-                )
-            )
-        else:
-            self.polygons.append(
-                Drawable(
-                    "hatch",
-                    [
-                        Point(0.0, self.last_y),
-                        Point(
-                            self.slewing if not self.ignore_start_transition else 0.0, 0.0
-                        ),
-                        Point(
-                            self.width if not self.ignore_end_transition else self.width,
-                            0.0,
-                        ),
-                        Point(
-                            self.width - self.slewing,
-                            self.height / 2 if not self.ignore_end_transition else 0.0,
-                        ),
-                        Point(
-                            self.width if not self.ignore_end_transition else self.width,
-                            self.height,
-                        ),
-                        Point(
-                            self.slewing if not self.ignore_start_transition else 0.0,
-                            self.height,
-                        ),
-                        Point(0, self.last_y),
-                    ],
-                )
-            )
+        self.polygons.append(Drawable("hatch", _tmp))
+
+    def get_last_y(self) -> float:
+        return self.height / 2
 
 
 class Data(Brick):
@@ -506,6 +403,8 @@ class Data(Brick):
     def __init__(self, style: str = "s2-polygon", **kwargs):
         Brick.__init__(self, **kwargs)
         hide_data = kwargs.get("hide_data", False)
+        transition_only = kwargs.get("transition_only", False)
+        follow_trans = kwargs.get("follow_trans", False)
         if math.isnan(self.first_y):
             self.first_y = self.height / 2
         if math.isnan(self.last_y):
@@ -523,13 +422,23 @@ class Data(Brick):
                 Point(self.width - self.slewing, self.height),
                 Point(0.0, self.height),
             ]
+        elif transition_only:
+            _tmp = [
+                Point(0.0, self.last_y),
+                Point(self.slewing, 0.0),
+                Point(self.width - self.slewing, 0.0),
+                Point(self.width, self.height - self.last_y),
+                Point(self.width - self.slewing, self.height),
+                Point(self.slewing, self.height),
+                Point(0.0, self.last_y),
+            ]
         else:
             _tmp = [
                 Point(
-                    0.0,
+                    -self.slewing if follow_trans else 0.0,
                     self.last_y if not self.ignore_start_transition else 0.0,
                 ),
-                Point(self.slewing, 0.0),
+                Point(0.0 if follow_trans else self.slewing, 0.0),
                 Point(self.width - self.slewing, 0.0),
                 Point(
                     self.width,
@@ -540,9 +449,9 @@ class Data(Brick):
                     self.height if self.ignore_end_transition else self.first_y,
                 ),
                 Point(self.width - self.slewing, self.height),
-                Point(self.slewing, self.height),
+                Point(0.0 if follow_trans else self.slewing, self.height),
                 Point(
-                    0.0,
+                    -self.slewing if follow_trans else 0.0,
                     self.last_y if not self.ignore_start_transition else self.height,
                 ),
             ]
@@ -654,27 +563,29 @@ class Gap(Brick):
 
     def __init__(self, **kwargs):
         Brick.__init__(self, **kwargs)
+        gap_offset = kwargs.get("gap_offset", 0.5)
+        ox = self.width * gap_offset
         # if self.is_first:
         # raise "a gap cannot be first in a wavelane"
         self.splines.append(
             Drawable(
                 "hide",
                 [
-                    SplineSegment("M", -4, self.height + 2),
-                    SplineSegment("C", -4, self.height + 2),
-                    SplineSegment("", -2, self.height + 2),
-                    SplineSegment("", -2, self.height / 2),
-                    SplineSegment("C", -2, self.height / 2),
-                    SplineSegment("", -2, -2),
-                    SplineSegment("", 0, -2),
-                    SplineSegment("L", 4, -2),
-                    SplineSegment("C", 4, -2),
-                    SplineSegment("", 2, -2),
-                    SplineSegment("", 2, self.height / 2),
-                    SplineSegment("C", 2, self.height / 2),
-                    SplineSegment("", 2, self.height + 2),
-                    SplineSegment("", 0, self.height + 2),
-                    SplineSegment("z", 0, 0),
+                    SplineSegment("M", ox - 4, self.height + 2),
+                    SplineSegment("C", ox - 4, self.height + 2),
+                    SplineSegment("", ox - 2, self.height + 2),
+                    SplineSegment("", ox - 2, self.height / 2),
+                    SplineSegment("C", ox - 2, self.height / 2),
+                    SplineSegment("", ox - 2, -2),
+                    SplineSegment("", ox, -2),
+                    SplineSegment("L", ox + 4, -2),
+                    SplineSegment("C", ox + 4, -2),
+                    SplineSegment("", ox + 2, -2),
+                    SplineSegment("", ox + 2, self.height / 2),
+                    SplineSegment("C", ox + 2, self.height / 2),
+                    SplineSegment("", ox + 2, self.height + 2),
+                    SplineSegment("", ox + 0, self.height + 2),
+                    SplineSegment("z", ox, 0),
                 ],
             )
         )
@@ -682,13 +593,13 @@ class Gap(Brick):
             Drawable(
                 "path",
                 [
-                    SplineSegment("M", -4, self.height + 2),
-                    SplineSegment("C", -4, self.height + 2),
-                    SplineSegment("", -2, self.height + 2),
-                    SplineSegment("", -2, self.height / 2),
-                    SplineSegment("C", -2, self.height / 2),
-                    SplineSegment("", -2, -2),
-                    SplineSegment("", 0, -2),
+                    SplineSegment("M", ox - 4, self.height + 2),
+                    SplineSegment("C", ox - 4, self.height + 2),
+                    SplineSegment("", ox - 2, self.height + 2),
+                    SplineSegment("", ox - 2, self.height / 2),
+                    SplineSegment("C", ox - 2, self.height / 2),
+                    SplineSegment("", ox - 2, -2),
+                    SplineSegment("", ox, -2),
                 ],
             )
         )
@@ -696,13 +607,13 @@ class Gap(Brick):
             Drawable(
                 "path",
                 [
-                    SplineSegment("M", 0, self.height + 2),
-                    SplineSegment("C", 0, self.height + 2),
-                    SplineSegment("", 2, self.height + 2),
-                    SplineSegment("", 2, self.height / 2),
-                    SplineSegment("C", 2, self.height / 2),
-                    SplineSegment("", 2, -2),
-                    SplineSegment("", 4, -2),
+                    SplineSegment("M", ox, self.height + 2),
+                    SplineSegment("C", ox, self.height + 2),
+                    SplineSegment("", ox + 2, self.height + 2),
+                    SplineSegment("", ox + 2, self.height / 2),
+                    SplineSegment("C", ox + 2, self.height / 2),
+                    SplineSegment("", ox + 2, -2),
+                    SplineSegment("", ox + 4, -2),
                 ],
             )
         )
@@ -718,7 +629,7 @@ class Up(Brick):
 
     def __init__(self, **kwargs):
         Brick.__init__(self, **kwargs)
-        self.first_y = self.height
+        self.first_y = 0.0
         if math.isnan(self.last_y):
             self.last_y = self.height / 2
         self.dt = abs(self.first_y - self.last_y) * self.slewing / self.height
@@ -919,8 +830,8 @@ def filter_repeat(waveform: List[Brick]) -> List[Brick]:
             previous_symbol = brick.symbol
             previous_index = len(ans) - 1
             continue
-        # always repeat a clock signal and after gap repeat the last valid symbol
-        if "clock" in BrickFactory.tags.get(previous_symbol, []) or previous_symbol == "|":
+        # always repeat a clock signal
+        if "clock" in BrickFactory.tags.get(previous_symbol, []):
             ans.append(BrickFactory.create(previous_symbol, **brick.args))
         # extend the width of other symbols
         else:
@@ -956,9 +867,7 @@ def filter_phase_pos(waveform: List[Brick]) -> List[Brick]:
         brick_width = brick.args["brick_width"]
         lane_width = brick.args["width"]
         # global scaling of the x-axis
-        if brick.symbol == "|":
-            pmul = 0
-        elif "analogue" in BrickFactory.tags[brick.symbol]:
+        if "analogue" in BrickFactory.tags[brick.symbol]:
             pmul = 1
         else:
             pmul = max(1, slewing * 2 / max(brick_width, 1))
@@ -966,34 +875,34 @@ def filter_phase_pos(waveform: List[Brick]) -> List[Brick]:
         if i == 0:
             position = -pmul * brick_width * phase
         # adjust width depending on the brick's index in the the lane
-        if i == len(waveform) - 1 and phase >= 0.0:
-            brick.args["brick_width"] = max(
-                pmul * brick_width * (repeat + phase), lane_width - position
-            )
-        else:
-            brick.args["brick_width"] = pmul * repeat * brick_width
-        position += brick.args["brick_width"]
-        # update size of the first visible brick
-        if position > 0 and not ans:
-            brick.args["is_first"] = True
-        # prevent monstruosity with phase larger than several block width
-        if position > 0:
-            # consider the case when the phase is negative
-            # draw an hortizontal to the first point
-            if phase < 0.0 and brick.args["is_first"]:
+        bw = pmul * repeat * brick_width
+        if i >= len(waveform) - 1:
+            bw = max(0, lane_width - position)
+        position += bw if brick.symbol != "|" else 0
+        # prevent monstruosity by clipping the block with positive phase
+        # and complete the curve if the phase is negative
+        if position > 0 and bw > 0:
+            brick.args["is_first"] = not ans
+            brick.args["brick_width"] = bw
+            brick.args["phase"] = position - bw
+            # single line shape use a filler cell
+            if phase < 0 and not ans and "data" not in BrickFactory.tags[brick.symbol]:
                 args = brick.args.copy()
-                offx = abs(brick_width * phase)
-                args.update({"brick_width": offx, "y": brick.get_first_y()})
+                args["brick_width"] = position - bw
+                args["phase"] = 0
+                args["y"] = brick.get_first_y()
                 ans.append(BrickFactory.create("f", **args))
-                brick.args["is_first"] = False
+            # or extend the brick for data
+            elif phase < 0 and not ans:
+                brick.args["brick_width"] += brick.args["phase"]
+                brick.args["phase"] = 0
             ans.append(BrickFactory.create(brick.symbol, **brick.args))
     return ans
 
 
-def filter_transition(waveform: List[Brick]) -> List[Brick]:
+def filter_clock_transition(waveform: List[Brick]) -> List[Brick]:
     """
-    Smooth abutment of different brick to prevent glitches
-    and fusion data brick of the same symbol with the same 'data' value
+    Smooth abutment of clock waveform bricks
     """
     ans = []
     previous_brick = BrickFactory.create(" ")
@@ -1003,7 +912,6 @@ def filter_transition(waveform: List[Brick]) -> List[Brick]:
             "ll",
             "hh",
             "hp",
-            "hn",
             "nh",
             "ln",
             "pl",
@@ -1015,27 +923,84 @@ def filter_transition(waveform: List[Brick]) -> List[Brick]:
             previous_brick = BrickFactory.create(
                 previous_brick.symbol, **previous_brick.args
             )
+            ans[-1] = previous_brick
+        ans.append(BrickFactory.create(brick.symbol, **brick.args))
+        previous_brick = brick
+    return ans
+
+
+def filter_data_transition(waveform: List[Brick]) -> List[Brick]:
+    """
+    Smooth abutment of different brick to prevent glitches
+    and fusion data brick of the same symbol with the same 'data' value
+    """
+    ans = []
+    previous_brick = BrickFactory.create(" ")
+    pprevious_brick = BrickFactory.create(" ")
+    for brick in waveform:
         # join consecutive brick
-        brick.args["last_y"] = previous_brick.get_last_y()
+        brick.args["last_y"] = (
+            previous_brick.get_last_y()
+            if previous_brick.symbol != "|"
+            else pprevious_brick.get_last_y()
+        )
+        brick.args["follow_data"] = "data" in BrickFactory.tags[previous_brick.symbol]
         # adjust transistion from data to non-data
         if (
             "data" in BrickFactory.tags[previous_brick.symbol]
             and "data" not in BrickFactory.tags[brick.symbol]
         ):
             brick.args["ignore_start_transition"] = True
+        # adjust transition from 0X or 1X
+        if (
+            "data" not in BrickFactory.tags[previous_brick.symbol]
+            and previous_brick.symbol not in "z"
+            and brick.symbol == "X"
+        ):
+            brick.symbol = "x"
+        # adjust transition from ' x' or ' ='
+        if "data" in BrickFactory.tags[brick.symbol] and previous_brick.symbol == " ":
+            brick.args["ignore_start_transition"] = True
+        # adjust transition from 'x ' or '= '
+        if "data" in BrickFactory.tags[previous_brick.symbol] and brick.symbol == " ":
+            previous_brick.args["ignore_end_transition"] = True
+            previous_brick = BrickFactory.create(
+                previous_brick.symbol, **previous_brick.args
+            )
+            if ans:
+                ans[-1] = previous_brick
+        # adjust transition from 0x= 1x=
+        if (
+            "data" not in BrickFactory.tags[pprevious_brick.symbol]
+            and pprevious_brick.symbol not in "z "
+            and previous_brick.symbol in "x"
+            and "data" in BrickFactory.tags[brick.symbol]
+        ):
+            brick.args["last_y"] = pprevious_brick.get_last_y()
+            brick.args["follow_trans"] = True
+            previous_brick.args["transition_only"] = (
+                "data" not in BrickFactory.tags[pprevious_brick.symbol]
+            )
+            previous_brick = BrickFactory.create(
+                previous_brick.symbol, **previous_brick.args
+            )
+            if ans:
+                ans[-1] = previous_brick
         # identic consecutive block
         if brick.symbol == previous_brick.symbol:
             # two data brick with same data
             if "data" in BrickFactory.tags[brick.symbol]:
-                current_data = str(brick.args.get("data") or "").strip()
-                previous_data = str(previous_brick.args.get("data") or "").strip()
-                if brick.symbol != "x" and (current_data == previous_data):
+                current_data = str(brick.args.get("data") or "")
+                previous_data = str(previous_brick.args.get("data") or "")
+                if current_data == previous_data:
                     brick.args["ignore_start_transition"] = True
                     brick.args["hide_data"] = True
                     previous_brick.args["ignore_end_transition"] = True
                     previous_brick = BrickFactory.create(
                         previous_brick.symbol, **previous_brick.args
                     )
+                    if ans:
+                        ans[-1] = previous_brick
         ans.append(BrickFactory.create(brick.symbol, **brick.args))
         if "repeat" not in BrickFactory.tags[brick.symbol]:
             if (
@@ -1046,7 +1011,10 @@ def filter_transition(waveform: List[Brick]) -> List[Brick]:
                 previous_brick = BrickFactory.create(
                     previous_brick.symbol, **previous_brick.args
                 )
-            previous_brick = ans[-1]
+                if len(ans) >= 2:
+                    ans[-2] = previous_brick
+        pprevious_brick = previous_brick
+        previous_brick = ans[-1]
     return ans
 
 
@@ -1078,8 +1046,8 @@ def initialize() -> None:
         "H", HighArrow, tags=["clock"], params={"slewing": 0, "period": 1}
     )
     BrickFactory.register("z", HighZ, params={"period": 1})
-    BrickFactory.register("0", Zero, params={"slewing": 0, "period": 1})
-    BrickFactory.register("1", One, params={"slewing": 0, "period": 1})
+    BrickFactory.register("0", Zero, params={"slewing": 3, "period": 1})
+    BrickFactory.register("1", One, params={"slewing": 3, "period": 1})
     BrickFactory.register(
         "2", Two, tags=["data"], params={"data": "", "slewing": 3, "period": 1}
     )
@@ -1109,7 +1077,9 @@ def initialize() -> None:
     BrickFactory.register(
         "=", Two, tags=["data"], params={"data": "", "slewing": 3, "period": 1}
     )
-    BrickFactory.register("|", Gap, tags=["repeat"], params={"period": 1})
+    BrickFactory.register(
+        "|", Gap, tags=["repeat"], params={"period": 1, "gap_offset": 0.5}
+    )
     BrickFactory.register("u", Up, params={"slewing": 0, "period": 1})
     BrickFactory.register("d", Down, params={"slewing": 0, "period": 1})
     BrickFactory.register("i", ImpulseUp, params={"duty_cycle": 0.5, "period": 1})
@@ -1118,8 +1088,9 @@ def initialize() -> None:
     BrickFactory.register(
         ".", Empty, tags=["repeat"], params={"duty_cycle": 0.5, "slewing": 0, "period": 1}
     )
-    BrickFactory.register("f", Filler, params={"period": 1})
+    BrickFactory.register("f", Filler)
     FilterBank.register(filter_repeat)
     FilterBank.register(filter_width)
     FilterBank.register(filter_phase_pos)
-    FilterBank.register(filter_transition)
+    FilterBank.register(filter_clock_transition)
+    FilterBank.register(filter_data_transition)
